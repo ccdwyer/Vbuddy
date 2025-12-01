@@ -1,0 +1,177 @@
+---
+description: When creating or updating any kind of react component
+alwaysApply: false
+---
+
+## One Component Per File
+
+This document defines how to structure React components in this codebase and adds guidance for composing hooks into small, single-purpose units while exposing a single aggregator hook per component.
+
+### File structure
+
+Each React component must reside in its own dedicated directory named after the component, for example `TextInput/`.
+
+Required files inside the component directory:
+
+-   `ComponentName.tsx`: The main component file.
+-   `ComponentName.hooks.ts`: Custom hooks and logic for the component.
+-   `ComponentName.types.ts`: Type definitions for the component, including props.
+-   `index.ts`: Re-exports the component (default) and all types.
+-   `ComponentName.styles.ts` (optional): Only create if the component needs styles.
+
+Prefer using existing building blocks from `./src/components/` instead of creating new ones when possible. Keep components lean and reuse common primitives.
+
+### Component file: `ComponentName.tsx`
+
+-   One component per file; the `.tsx` defines exactly one component.
+-   Use arrow function syntax: `const ComponentName = () => {}`.
+-   Type props with an interface named `ComponentNameProps` from `ComponentName.types.ts`.
+-   Wrap with `React.memo` and set `displayName` to match the component name.
+-   Export as the default export.
+
+Example:
+
+tsx
+import React from 'react';
+import { TextInput as RNTextInput } from 'react-native';
+import { TextInputProps } from './TextInput.types';
+
+const TextInput: React.FC<TextInputProps> = React.memo(props => {
+    return <RNTextInput {...props} />;
+});
+
+TextInput.displayName = 'TextInput';
+
+export default TextInput;
+
+### Types file: `ComponentName.types.ts`
+
+-   Define all types related to the component here.
+-   The props interface must be named `ComponentNameProps`.
+-   Export all types for use in the rest of the app.
+
+Example:
+
+ts
+export interface TextInputProps {
+    value?: string;
+    onChangeText?: (text: string) => void;
+    placeholder?: string;
+}
+
+### Styles file: `ComponentName.styles.ts` (optional)
+
+Only create when the component needs styles. Use theme tokens for consistency:
+
+-   Use `theme.spacing` for padding, gap, and margin values.
+-   Use `theme.roundness` for `borderRadius` values.
+
+Example:
+
+ts
+export const stylesheet = createStyleSheet(theme => ({
+    container: {
+        padding: theme.spacing.md,
+        gap: theme.spacing.sm,
+        margin: theme.spacing.lg,
+        borderRadius: theme.roundness,
+        borderWidth: 1,
+        borderColor: '#ccc',
+    },
+}));
+
+### Hooks file: `ComponentName.hooks.ts`
+
+Define custom hooks and logic specific to the component. Export the hooks for consumption by the component. All hooks must include JSDoc.
+
+Example:
+
+ts
+import { useState } from 'react';
+
+/** Simple local state hook */
+export const useTextInput = (initialValue: string) => {
+    const [value, setValue] = useState(initialValue);
+    return { value, onChangeText: setValue };
+};
+
+### Hooks composition best practice
+
+For complex components, split logic into small, single-purpose hooks and expose one aggregator hook named `useComponentName` that composes them. The component should remain presentational and call only the aggregator hook.
+
+Recommended pattern and naming:
+
+-   `useComponentNameNavigation()`: Router actions only.
+-   `useComponentNameEntities(id)`: Fetch/flatten domain entities.
+-   `useComponentNameTotals(items)`: Numeric aggregates not tied to UI.
+-   `useComponentNameStats(items)`: View-model formatting (e.g., i18n/currency).
+-   `useBuildComponentNameRow()`: Stable callback to build a single row VM.
+-   `useComponentNameRows(items, maxItems)`: List VM assembly.
+-   `useComponentNameActions(id)`: User action handlers.
+-   `useComponentNameVisibility(items)`: Whether to render.
+-   `useComponentName(id, maxItems)`: Aggregator; returns only what the view needs.
+
+Skeleton:
+
+
+export const useComponentNameNavigation = () => {
+    /* ... */
+};
+export const useComponentNameEntities = (id: number) => {
+    /* ... */
+};
+export const useComponentNameTotals = (items: Item[]) => {
+    /* ... */
+};
+export const useComponentNameStats = (items: Item[]) => {
+    /* ... */
+};
+export const useBuildComponentNameRow = () => {
+    /* ... */
+};
+export const useComponentNameRows = (items: Item[], maxItems: number) => {
+    /* ... */
+};
+export const useComponentNameActions = (id: number) => {
+    /* ... */
+};
+export const useComponentNameVisibility = (items: Item[]) => {
+    /* ... */
+};
+
+/** Aggregator: compose focused hooks and expose a stable public API */
+export const useComponentName = (id: number, maxItems = 3) => {
+    const items = useComponentNameEntities(id);
+    const stats = useComponentNameStats(items);
+    const rows = useComponentNameRows(items, maxItems);
+    const { handlePressSeeMore } = useComponentNameActions(id);
+    const isVisible = useComponentNameVisibility(items);
+    return { isVisible, rows, stats, handlePressSeeMore };
+};
+
+Guidelines:
+
+-   Keep i18n and formatting inside hooks; render plain strings/VMs in the component.
+-   Ensure all hooks include proper dependency arrays and use stable callbacks (`useCallback`) and memoization (`useMemo`) where appropriate.
+-   Define all view-model types in `ComponentName.types.ts` (e.g., `RowVM`, `StatsVM`, and the aggregator return type).
+-   Prefer reusing components from `@components/` to avoid duplicating UI primitives.
+
+### Index file: `index.ts`
+
+Re-export the component as default and all types from `ComponentName.types.ts`.
+
+Example:
+
+ts
+export { default } from './TextInput';
+export * from './TextInput.types';
+
+### Additional rules
+
+-   Ensure all files follow TypeScript conventions and do not use relative paths within the component directory.
+-   Maintain consistent naming: the component name, directory, and file names must match exactly.
+-   Avoid nesting components within the same file.
+-   Ensure `React.FC` is used to type the component with its props interface.
+-   Add JSDoc for any components and hooks that you create.
+-   After completing initial work, run `yarn lint --fix` and fix any remaining errors.
+-   When linked to Figma, use the Figma MCP if configured to recreate pixel-perfect designs.
